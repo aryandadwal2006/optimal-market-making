@@ -44,7 +44,8 @@ def test_inventory_respects_hard_bounds() -> None:
     assert int(np.min(result.inventories)) >= -3
 
 
-def test_mark_to_market_accounting_identity() -> None:
+@pytest.mark.parametrize("impact", [0.0, 0.02, -0.02])
+def test_mark_to_market_accounting_identity(impact: float) -> None:
     arrival = ArrivalParameters(A=8.0, k=1.5)
     policy = AvellanedaStoikovPolicy(
         arrival=arrival,
@@ -52,7 +53,11 @@ def test_mark_to_market_accounting_identity() -> None:
         sigma=1.0,
         max_inventory=5,
     )
-    result = simulate(config(), policy, seed=41)
+    result = simulate(
+        config(permanent_impact_per_fill=impact),
+        policy,
+        seed=41,
+    )
     metrics = result.metrics()
     assert metrics["accounting_error"] == pytest.approx(0.0, abs=1e-9)
     assert metrics["total_pnl"] == pytest.approx(
