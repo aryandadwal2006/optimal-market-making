@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Protocol
 
 from optimal_market_making.hjb import FiniteInventoryHJB
@@ -50,6 +51,10 @@ class AvellanedaStoikovPolicy:
     def __post_init__(self) -> None:
         if self.max_inventory < 1:
             raise ValueError("max_inventory must be at least one")
+        for name in ("gamma", "sigma", "minimum_offset"):
+            value = getattr(self, name)
+            if not math.isfinite(value) or value < 0.0:
+                raise ValueError(f"{name} must be finite and non-negative")
 
     def quote(self, inventory: int, time_to_maturity: float) -> QuoteOffsets:
         if abs(inventory) > self.max_inventory:
@@ -73,6 +78,13 @@ class AvellanedaStoikovPolicy:
 class FiniteInventoryHJBPolicy:
     arrival: ArrivalParameters
     solver: FiniteInventoryHJB
+
+    def __post_init__(self) -> None:
+        config = self.solver.config
+        if not math.isclose(self.arrival.A, config.A, rel_tol=1e-12, abs_tol=0.0):
+            raise ValueError("arrival.A must match the HJB intensity parameter A")
+        if not math.isclose(self.arrival.k, config.k, rel_tol=1e-12, abs_tol=0.0):
+            raise ValueError("arrival.k must match the HJB intensity parameter k")
 
     @property
     def max_inventory(self) -> int:
